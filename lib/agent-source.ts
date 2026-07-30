@@ -26,7 +26,10 @@ export const AGENT_TREE = `agent/
 └── subagents/
     └── docs_scout/           a specialist; inherits nothing
         ├── agent.ts          description is required
-        └── instructions.md`;
+        ├── instructions.md
+        └── tools/            disableTool() x7 — inherits no
+                              disables either, so the root's
+                              lockdown is repeated here`;
 
 export const AGENT_TS = `// agent/agent.ts
 import { defineAgent } from "eve";
@@ -144,6 +147,11 @@ export default defineAgent({
 // back to the framework default, not to the root's version. It also
 // never sees the parent's history — the parent has to pack
 // everything the child needs into { message }.
+//
+// "Not to the root's version" includes the root's *disables*. The
+// root switches web_fetch off; this child would still have had it,
+// one delegation hop away, until its own tools/ directory switched
+// it off too. Inheriting nothing cuts both ways.
 //
 // The directory name is the tool name: the root model sees a tool
 // called "docs_scout", with no namespace prefix. Which is also why a
