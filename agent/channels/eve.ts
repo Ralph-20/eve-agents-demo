@@ -15,7 +15,7 @@ import { eveChannel } from "eve/channels/eve";
  * it is only defensible alongside the mitigations this repo actually ships:
  *
  *  - preset prompts only — no free-text input reaches the model anywhere
- *  - a per-IP rate limit in front of these routes (see `middleware.ts`)
+ *  - a per-IP rate limit in front of these routes (see `proxy.ts`)
  *  - token budgets per session in `agent/agent.ts`
  *  - a 2-vCPU sandbox with egress denied (see `agent/sandbox.ts`)
  *

@@ -262,3 +262,110 @@ export function mockDirectoryRun(preset: string): MockFrame[] {
     }),
   ];
 }
+
+/** What `agent/tools/get_demo_metrics.ts` actually returns, per period. */
+function demoMetrics(period: "this_week" | "last_week") {
+  const rows = {
+    this_week: {
+      periodLabel: "this week",
+      sessionsStarted: 1_284,
+      turnsCompleted: 3_910,
+      approvalsDenied: 37,
+      medianTimeToFirstEventMs: 412,
+    },
+    last_week: {
+      periodLabel: "last week",
+      sessionsStarted: 1_046,
+      turnsCompleted: 2_988,
+      approvalsDenied: 51,
+      medianTimeToFirstEventMs: 486,
+    },
+  } as const;
+
+  return {
+    period,
+    ...rows[period],
+    source: "synthetic sample data for a demo, not real analytics",
+    runtime: { host: "local", appRuntimeEnvVarCount: 68 },
+  };
+}
+
+const COMPARE_QUESTION = "Compare this week's metrics to last week's.";
+
+const TOOL_REPLIES: Record<string, string> = {
+  "What are this demo's current metrics?":
+    "This week the demo started 1,284 sessions and completed 3,910 turns, with a median time to first event of 412 ms and 37 approvals denied. Worth saying plainly: those are synthetic sample figures the tool labels as such, not real analytics.",
+  [COMPARE_QUESTION]:
+    "Sessions are up from 1,046 to 1,284 week over week and completed turns from 2,988 to 3,910, so roughly a 23% increase in both. Median time to first event improved from 486 ms to 412 ms, and denied approvals fell from 51 to 37. All of it is synthetic sample data, which the tool says in its own output.",
+};
+
+/**
+ * Capability 02's fixture. The comparison preset requests both periods in one
+ * `actions.requested` event, because a model that needs two independent lookups
+ * asks for them together and eve streams the calls before executing them.
+ */
+export function mockToolsRun(preset: string): MockFrame[] {
+  const turnId = MOCK_TURN_ID;
+  const comparing = preset === COMPARE_QUESTION;
+  const periods: Array<"this_week" | "last_week"> = comparing
+    ? ["this_week", "last_week"]
+    : ["this_week"];
+
+  const calls = periods.map((period, index) => ({
+    callId: `call_mock_metrics_${index}`,
+    kind: "tool-call" as const,
+    toolName: "get_demo_metrics",
+    input: { period },
+  }));
+
+  const resultFrames = periods.map((period, index) =>
+    frame(index === 0 ? 210 : 60, {
+      type: "action.result",
+      data: {
+        result: {
+          callId: `call_mock_metrics_${index}`,
+          kind: "tool-result",
+          toolName: "get_demo_metrics",
+          output: demoMetrics(period),
+        },
+        sequence: 0,
+        status: "completed",
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+  );
+
+  return [
+    ...openingFrames(preset, turnId),
+    frame(380, {
+      type: "actions.requested",
+      data: { actions: calls, sequence: 0, stepIndex: 0, turnId },
+    }),
+    ...resultFrames,
+    frame(50, {
+      type: "step.completed",
+      data: {
+        finishReason: "tool-calls",
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+        usage: { inputTokens: 1_240, outputTokens: comparing ? 68 : 42 },
+      },
+    }),
+    frame(260, {
+      type: "step.started",
+      data: { sequence: 0, stepIndex: 1, turnId },
+    }),
+    ...textFrames(
+      TOOL_REPLIES[preset] ??
+        TOOL_REPLIES["What are this demo's current metrics?"],
+      { turnId, stepIndex: 1, sequence: 8 },
+    ),
+    ...closingFrames(turnId, {
+      stepIndex: 1,
+      inputTokens: comparing ? 2_310 : 1_920,
+      outputTokens: comparing ? 148 : 96,
+    }),
+  ];
+}

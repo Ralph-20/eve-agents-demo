@@ -14,8 +14,10 @@ export const AGENT_TREE = `agent/
 ├── sandbox.ts            where model-written code runs
 ├── channels/
 │   └── eve.ts            HTTP API auth — none(), because this demo is public
-└── skills/
-    └── agent_layout.md   loaded on demand, via load_skill`;
+├── skills/
+│   └── agent_layout.md   loaded on demand, via load_skill
+└── tools/
+    └── get_demo_metrics.ts   the filename is the tool name`;
 
 export const AGENT_TS = `// agent/agent.ts
 import { defineAgent } from "eve";
@@ -57,3 +59,47 @@ export const DIRECTORY_SNIPPET = `${AGENT_TREE}
 ${AGENT_TS}
 
 ${INSTRUCTIONS_MD}`;
+
+export const GET_DEMO_METRICS_TS = `// agent/tools/get_demo_metrics.ts
+//
+// The filename IS the tool name. The model sees "get_demo_metrics";
+// nothing repeats that name in the definition, and there is no
+// registry to add it to.
+import { defineTool } from "eve/tools";
+import { z } from "zod";
+
+export default defineTool({
+  // Written for the model: this is how it decides when to call.
+  description:
+    "Look up this demo site's own usage metrics for a period. " +
+    "Returns synthetic sample figures, not real analytics — " +
+    "say so when you report them.",
+
+  // The model must produce input matching this schema, or the call
+  // does not reach execute() at all.
+  inputSchema: z.object({
+    period: z
+      .enum(["this_week", "last_week"])
+      .describe("Which period to report. Call once per period to compare two."),
+  }),
+
+  execute({ period }) {
+    const data = PERIODS[period];
+
+    return {
+      period,
+      sessionsStarted: data.sessionsStarted,
+      turnsCompleted: data.turnsCompleted,
+      // Labelled in the payload, not just in a comment, so the model
+      // repeats the caveat to whoever asked.
+      source: "synthetic sample data for a demo, not real analytics",
+      runtime: {
+        host: process.env.VERCEL ? "vercel" : "local",
+        // This code runs in the app runtime, so process.env is right
+        // here. Only the count is reported — never a value. The
+        // sandbox in capability 05 sees none of it.
+        appRuntimeEnvVarCount: Object.keys(process.env).length,
+      },
+    };
+  },
+});`;

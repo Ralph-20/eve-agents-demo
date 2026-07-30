@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {};
  * env var.
  *
  * `withEve` inserts its route to the eve service ahead of filesystem routing
- * but behind the routes Next.js already registered, so `middleware.ts` still
+ * but behind the routes Next.js already registered, so `proxy.ts` still
  * runs first and its rate limit still applies.
  */
 export default withEve(nextConfig);

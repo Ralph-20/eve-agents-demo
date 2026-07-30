@@ -13,6 +13,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * a distributed guarantee — enough to stop a loop in a browser tab, not enough
  * to stop a determined botnet. The real backstop for that is a spend cap on the
  * project, which the README asks you to set before deploying a fork.
+ *
+ * This is Next.js's `proxy` convention, which replaced `middleware` in 16. It
+ * still runs ahead of the route `withEve()` adds for the agent service.
  */
 const WINDOW_MS = 60_000;
 const MAX_TURNS_PER_WINDOW = 10;
@@ -46,7 +49,7 @@ function isOverLimit(ip: string, now: number): { over: boolean; retryMs: number 
   return { over: false, retryMs: 0 };
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   // Only turn-starting POSTs are metered. GET /stream re-attaches to a turn
   // that was already paid for, and capability 04 re-attaches on purpose.
   if (request.method !== "POST") return NextResponse.next();

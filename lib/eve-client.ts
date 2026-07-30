@@ -14,7 +14,7 @@ import { isTurnBoundary } from "@/lib/eve-events";
 
 const BASE = "/eve/v1";
 
-/** The rate limit in `middleware.ts` answering, not the agent failing. */
+/** The rate limit in `proxy.ts` answering, not the agent failing. */
 export class RateLimitError extends Error {
   readonly retryAfterSeconds: number;
 
