@@ -1,4 +1,10 @@
-/** This demo's own source, which the footer link points at. */
+/**
+ * This demo's own source, which the footer link points at.
+ *
+ * The repository has to exist at this path before the site is public, or the
+ * footer link 404s. If it is published somewhere else, this is the one line to
+ * change.
+ */
 export const SOURCE_URL = "https://github.com/Ralph-20/eve-agents-demo";
 
 export function SiteFooter() {

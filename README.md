@@ -48,12 +48,22 @@ pnpm build
 pnpm start
 ```
 
-Two things to know when running this locally:
+Three things to know when running production mode locally:
 
-- The eve runtime is a **child process** of `next start`. Killing the Next
-  process by its port can leave the eve server behind on `4274`; stop the whole
-  process tree, and check with `lsof -ti :4274` if `/eve/v1/health` starts
-  answering from a server you thought you had stopped.
+- `next start` proxies `/eve/v1/*` to the eve runtime on port `4274` but does not
+  reliably bring it up. If `/eve/v1/health` returns a 500 with `ECONNREFUSED
+  127.0.0.1:4274`, start the runtime yourself next to it:
+
+  ```bash
+  npx eve start --port 4274   # or: PORT=4274 node .output/server/index.mjs
+  ```
+
+  `pnpm dev` has no such problem — it boots the eve dev server as a child and
+  logs `[eve:dev] server listening at …`.
+- When the runtime *is* a child of `next start`, killing Next by its port can
+  leave eve behind on `4274`. Stop the whole process tree, and check
+  `lsof -ti :4274` if `/eve/v1/health` keeps answering from a server you thought
+  you had stopped.
 - Set `EVE_NEXT_PRODUCTION_PORT` if something else already owns `4274`.
 
 ## This page is public, and every run spends money
@@ -89,10 +99,25 @@ tokens.
 
 ```text
 agent/            the eve agent — this is the product being demonstrated
+├── agent.ts          model + token limits
+├── instructions.md   always-on system prompt
+├── sandbox.ts        where code the model writes runs
+├── channels/eve.ts   HTTP API auth
+├── skills/           loaded on demand, via load_skill
+├── tools/            one file per tool; two are gated on approval
+└── subagents/        a declared specialist
 app/              the Next.js page
 components/       workspace UI; one component per capability
-lib/              feature registry, event types, mock fixtures
+lib/              feature registry, event projection, client, fixtures
+proxy.ts          the per-IP rate limit in front of /eve/v1/*
 ```
+
+Two files are mirrors of others and have to be changed in pairs:
+`lib/agent-source.ts` holds the code excerpts shown in each capability's code
+box, and `lib/sandbox-config.ts` holds the backend and resource values from
+`agent/sandbox.ts` (`/eve/v1/info` reports that a sandbox module exists, but not
+which backend it resolved to). A code box that disagrees with the running agent
+is worse than no code box.
 
 ## The rest of the stack
 

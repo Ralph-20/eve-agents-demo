@@ -26,7 +26,7 @@ const MORE = [
   {
     title: "Tracing & instrumentation",
     description:
-      "Turns emit OpenTelemetry spans, so a session's steps, tool calls and token counts land in Vercel Observability or any OTel collector you point them at.",
+      "Sessions, turns, model steps and tool calls are OpenTelemetry spans. Register a provider in instrumentation.ts to export them, and eve stamps its own tags on each workflow run either way.",
     href: "https://eve.dev/docs/guides/instrumentation",
   },
   {
