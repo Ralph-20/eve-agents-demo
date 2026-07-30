@@ -16,10 +16,15 @@ export const AGENT_TREE = `agent/
 │   └── eve.ts            HTTP API auth — none(), because this demo is public
 ├── skills/
 │   └── agent_layout.md   loaded on demand, via load_skill
-└── tools/
-    ├── get_demo_metrics.ts       the filename is the tool name
-    ├── publish_release_note.ts   gated: approval: always()
-    └── delete_staging_record.ts  gated: approval: always()`;
+├── tools/
+│   ├── get_demo_metrics.ts       the filename is the tool name
+│   ├── publish_release_note.ts   gated: approval: always()
+│   ├── delete_staging_record.ts  gated: approval: always()
+│   └── agent.ts                  disables a built-in
+└── subagents/
+    └── docs_scout/           a specialist; inherits nothing
+        ├── agent.ts          description is required
+        └── instructions.md`;
 
 export const AGENT_TS = `// agent/agent.ts
 import { defineAgent } from "eve";
@@ -105,6 +110,52 @@ export default defineTool({
     };
   },
 });`;
+
+export const SUBAGENT_TS = `agent/subagents/docs_scout/
+├── agent.ts          description is REQUIRED
+└── instructions.md   its own prompt, not the root's
+
+// agent/subagents/docs_scout/agent.ts
+import { defineAgent } from "eve";
+
+export default defineAgent({
+  // This sentence IS the routing. There is no classifier and no
+  // router model: the parent reads this line alongside its other
+  // tools and decides. The compiler rejects a subagent without it.
+  description:
+    "Answers precise questions about eve's own directory layout and " +
+    "which capability belongs in which folder. Delegate a question " +
+    "about where something lives in an eve project, or how two eve " +
+    "concepts differ.",
+
+  model: "anthropic/claude-haiku-4.5",
+
+  limits: {
+    maxInputTokensPerSession: 60_000,
+    maxOutputTokensPerSession: 4_000,
+  },
+});
+
+// A declared subagent inherits NOTHING from the root. Its
+// instructions, tools, skills, connections, hooks and sandbox are
+// only what is authored under this directory; an absent slot falls
+// back to the framework default, not to the root's version. It also
+// never sees the parent's history — the parent has to pack
+// everything the child needs into { message }.
+//
+// The directory name is the tool name: the root model sees a tool
+// called "docs_scout", with no namespace prefix. Which is also why a
+// subagent must not share a name with a tool — eve fails the build
+// rather than pick a winner.
+
+// agent/tools/agent.ts
+import { disableTool } from "eve/tools";
+
+// Switches off the root-only built-in "agent" tool, which would let
+// the root delegate to a full copy of itself. Useful in a real
+// agent; on a public demo it is an easy way for one turn to fan out
+// into several full-price sessions.
+export default disableTool();`;
 
 export const SANDBOX_TS = `// agent/sandbox.ts
 //

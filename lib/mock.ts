@@ -654,6 +654,132 @@ export function mockSandboxRun(preset: string): MockFrame[] {
   ];
 }
 
+/**
+ * Capability 06's fixture.
+ *
+ * A declared subagent call arrives as an action of kind `subagent-call` carrying
+ * `subagentName`, and the parent stream then gets the control-plane pair
+ * `subagent.called` (with the `childSessionId` a client can attach to) and
+ * `subagent.completed`. The fixture stops at those documented parent-stream
+ * events: it does not synthesise the child's own step events, because for a
+ * declared subagent those live on the child's stream, which a fixture has no
+ * honest way to stand in for.
+ */
+const SUBAGENT_PRESETS = {
+  "Ask the docs specialist which eve directory handles recurring work.": {
+    message:
+      "Which directory in an eve project holds recurring work, and what happens to those files when the project is deployed to Vercel?",
+    childOutput:
+      "Recurring work lives in `agent/schedules/`, one file per schedule. Deployed on Vercel, eve assembles those authored schedules into the project's Cron Jobs, so you do not configure cron separately. Schedules are root-only — a declared subagent cannot author them.",
+    reply:
+      "The docs specialist says recurring work goes in agent/schedules/, one file per schedule, and that eve turns those files into the project's Vercel Cron Jobs on deploy. It also flagged that schedules are root-only, so a subagent can't declare them. I passed it the question and nothing else — it has its own instructions and never saw this conversation.",
+  },
+  "Have the docs specialist summarise how channels differ from connections.": {
+    message:
+      "Explain the difference between agent/channels/ and agent/connections/ in an eve project.",
+    childOutput:
+      "`agent/channels/` is inbound: it is how a person or platform reaches the agent. The built-in `eve` channel is the HTTP API, and Slack, Discord, Teams, GitHub, Linear, Telegram and Twilio are authored channels. `agent/connections/` is outbound: an MCP server or OpenAPI service mounted there turns its operations into tools the model can call. One is a door in, the other is a door out.",
+    reply:
+      "Neatly put by the specialist: channels are inbound and connections are outbound. agent/channels/ is how someone reaches the agent — the built-in eve channel is the HTTP API this page uses, and Slack, Discord, Teams, GitHub, Linear, Telegram and Twilio are authored channels. agent/connections/ is the other direction: mount an MCP or OpenAPI service there and its operations become tools the model can call.",
+  },
+} as const;
+
+type SubagentPreset = keyof typeof SUBAGENT_PRESETS;
+
+const DEFAULT_SUBAGENT_PRESET: SubagentPreset =
+  "Ask the docs specialist which eve directory handles recurring work.";
+
+export function mockSubagentsRun(preset: string): MockFrame[] {
+  const turnId = MOCK_TURN_ID;
+  const config =
+    SUBAGENT_PRESETS[preset as SubagentPreset] ??
+    SUBAGENT_PRESETS[DEFAULT_SUBAGENT_PRESET];
+  const callId = "call_mock_subagent";
+  const childSessionId = mockSessionId();
+
+  return [
+    ...openingFrames(preset, turnId),
+    frame(430, {
+      type: "actions.requested",
+      data: {
+        actions: [
+          {
+            callId,
+            kind: "subagent-call",
+            name: "docs_scout",
+            nodeId: "node_mock_0",
+            subagentName: "docs_scout",
+            description:
+              "Answers precise questions about eve's own directory layout and which capability belongs in which folder.",
+            input: { message: config.message },
+          },
+        ],
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+    frame(120, {
+      type: "subagent.called",
+      data: {
+        callId,
+        childSessionId,
+        name: "docs_scout",
+        sequence: 0,
+        sessionId: "wrun_parent_mock",
+        toolName: "docs_scout",
+        turnId,
+        workflowId: "workflow//eve//workflowEntry",
+      },
+    }),
+    frame(1_400, {
+      type: "subagent.completed",
+      data: { callId, output: config.childOutput, subagentName: "docs_scout" },
+    }),
+    frame(90, {
+      type: "action.result",
+      data: {
+        result: {
+          callId,
+          kind: "subagent-result",
+          subagentName: "docs_scout",
+          output: config.childOutput,
+          usage: {
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            inputTokens: 640,
+            outputTokens: 96,
+          },
+        },
+        sequence: 0,
+        status: "completed",
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+    frame(60, {
+      type: "step.completed",
+      data: {
+        finishReason: "tool-calls",
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+        usage: { inputTokens: 1_290, outputTokens: 58 },
+      },
+    }),
+    frame(240, {
+      type: "step.started",
+      data: { sequence: 0, stepIndex: 1, turnId },
+    }),
+    ...textFrames(config.reply, { turnId, stepIndex: 1, sequence: 16 }),
+    ...closingFrames(turnId, {
+      stepIndex: 1,
+      inputTokens: 2_040,
+      outputTokens: 138,
+    }),
+  ];
+}
+
 /** What `agent/tools/get_demo_metrics.ts` actually returns, per period. */
 function demoMetrics(period: "this_week" | "last_week") {
   const rows = {
