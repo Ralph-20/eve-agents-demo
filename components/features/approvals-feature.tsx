@@ -8,10 +8,17 @@ const PRESETS = [
   "Delete the demo's staging record.",
 ] as const;
 
-export function ApprovalsFeature({ feature }: { feature: Feature }) {
+export function ApprovalsFeature({
+  feature,
+  live,
+}: {
+  feature: Feature;
+  live: boolean;
+}) {
   return (
     <CapabilityScaffold
       feature={feature}
+      live={live}
       presets={PRESETS}
       resultHint="Send a preset and the turn parks on a gated tool call. Approve or deny it here, and watch how long the pause holds without costing compute."
     />

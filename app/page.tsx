@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StackSection } from "@/components/stack-section";
 import { resolveSlug } from "@/lib/features";
+import { hasModelAuth } from "@/lib/model-auth";
 
 export default async function Home({
   searchParams,
@@ -12,6 +13,7 @@ export default async function Home({
 }) {
   const { tab } = await searchParams;
   const initialTab = resolveSlug(tab);
+  const live = hasModelAuth();
 
   return (
     <>
@@ -31,7 +33,7 @@ export default async function Home({
         </p>
 
         <div className="mt-12">
-          <DemoWorkspace initialTab={initialTab} />
+          <DemoWorkspace initialTab={initialTab} live={live} />
         </div>
 
         <StackSection />

@@ -8,10 +8,17 @@ const PRESETS = [
   "Write a script that prints the sandbox's environment variable count, run it, and report what you find.",
 ] as const;
 
-export function SandboxFeature({ feature }: { feature: Feature }) {
+export function SandboxFeature({
+  feature,
+  live,
+}: {
+  feature: Feature;
+  live: boolean;
+}) {
   return (
     <CapabilityScaffold
       feature={feature}
+      live={live}
       presets={PRESETS}
       resultHint="Send a preset and the agent writes a file and runs it. The script it wrote, the real stdout, and the exit code appear here."
     />

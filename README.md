@@ -39,13 +39,22 @@ empty placeholders only.
 
 ### Production build
 
-`eve build` has to run before `next build`, so that the eve runtime's output
-exists for `next start` to proxy to (it serves on local port `4274`):
+`eve build` has to run before `next build` so the eve runtime's output exists;
+`pnpm build` does both in that order. `pnpm start` then boots the eve runtime on
+local port `4274` and proxies `/eve/v1/*` to it:
 
 ```bash
 pnpm build
 pnpm start
 ```
+
+Two things to know when running this locally:
+
+- The eve runtime is a **child process** of `next start`. Killing the Next
+  process by its port can leave the eve server behind on `4274`; stop the whole
+  process tree, and check with `lsof -ti :4274` if `/eve/v1/health` starts
+  answering from a server you thought you had stopped.
+- Set `EVE_NEXT_PRODUCTION_PORT` if something else already owns `4274`.
 
 ## This page is public, and every run spends money
 

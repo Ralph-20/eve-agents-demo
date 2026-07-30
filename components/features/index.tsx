@@ -6,7 +6,11 @@ import { SandboxFeature } from "@/components/features/sandbox-feature";
 import { SubagentsFeature } from "@/components/features/subagents-feature";
 import { ToolsFeature } from "@/components/features/tools-feature";
 
-export type FeaturePanelProps = { feature: Feature };
+export type FeaturePanelProps = {
+  feature: Feature;
+  /** False when no model credential is configured: capabilities play fixtures. */
+  live: boolean;
+};
 
 /**
  * Slug → the two-panel workspace renderer for that capability. One entry per
@@ -26,7 +30,7 @@ const PANELS: Record<
   subagents: SubagentsFeature,
 };
 
-export function FeaturePanels({ feature }: FeaturePanelProps) {
+export function FeaturePanels({ feature, live }: FeaturePanelProps) {
   const Panels = PANELS[feature.slug];
-  return <Panels feature={feature} />;
+  return <Panels feature={feature} live={live} />;
 }

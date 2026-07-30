@@ -5,7 +5,13 @@ import { CapabilityCards } from "@/components/capability-cards";
 import { FeaturePanels } from "@/components/features";
 import { getFeature, type FeatureSlug } from "@/lib/features";
 
-export function DemoWorkspace({ initialTab }: { initialTab: FeatureSlug }) {
+export function DemoWorkspace({
+  initialTab,
+  live,
+}: {
+  initialTab: FeatureSlug;
+  live: boolean;
+}) {
   const [active, setActive] = useState<FeatureSlug>(initialTab);
 
   const select = useCallback((slug: FeatureSlug) => {
@@ -29,7 +35,7 @@ export function DemoWorkspace({ initialTab }: { initialTab: FeatureSlug }) {
         className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2"
       >
         {/* Remount per tab so each capability starts from a clean session. */}
-        <FeaturePanels key={active} feature={feature} />
+        <FeaturePanels key={active} feature={feature} live={live} />
       </section>
     </>
   );

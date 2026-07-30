@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Badge,
   DocsLink,
   EmptyState,
   Field,
@@ -21,10 +22,13 @@ import type { Feature } from "@/lib/features";
  */
 export function CapabilityScaffold({
   feature,
+  live,
   presets,
   resultHint,
 }: {
   feature: Feature;
+  /** Whether a model credential is configured; a fixture plays when it is not. */
+  live: boolean;
   presets: readonly string[];
   resultHint: string;
 }) {
@@ -67,7 +71,9 @@ export function CapabilityScaffold({
       </Panel>
 
       <Panel>
-        <PanelHeader label="Live session" />
+        <PanelHeader label="Live session">
+          {live ? null : <Badge tone="mock">Mock</Badge>}
+        </PanelHeader>
         <PanelBody className="flex-1">
           <EmptyState>{resultHint}</EmptyState>
         </PanelBody>

@@ -8,10 +8,17 @@ const PRESETS = [
   "What is the difference between a session, a turn, and a step?",
 ] as const;
 
-export function DurabilityFeature({ feature }: { feature: Feature }) {
+export function DurabilityFeature({
+  feature,
+  live,
+}: {
+  feature: Feature;
+  live: boolean;
+}) {
   return (
     <CapabilityScaffold
       feature={feature}
+      live={live}
       presets={PRESETS}
       resultHint="Send a preset, then drop the stream mid-turn and re-attach to the same session. The event list continues without gaps or duplicates."
     />
