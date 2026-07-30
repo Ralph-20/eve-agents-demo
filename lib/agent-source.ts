@@ -177,26 +177,34 @@ import { defineSandbox } from "eve/sandbox";
 import { justbash } from "eve/sandbox/just-bash";
 import { vercel } from "eve/sandbox/vercel";
 
-const hosted = defineSandbox({
-  backend: vercel({
-    resources: { vcpus: 2 },
-    // Configured, not inherited: eve's default network policy is
-    // allow-all. Nothing this demo asks the model to write needs
-    // the network, so the sandbox gets none.
-    networkPolicy: "deny-all",
-  }),
-});
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
-const local = defineSandbox({
-  backend: justbash(),
-});
+// Each branch is built inside a function, and that is load-bearing.
+// eve strips the local backends out of a hosted bundle and leaves a
+// stub that throws "Local sandbox backends are pruned from hosted
+// server bundles". Constructing both eagerly ran justbash() during
+// module init on Vercel and crashed the agent on every request —
+// while local dev looked perfect, because nothing is pruned locally.
+// Only the branch actually taken may be evaluated.
+const hosted = () =>
+  defineSandbox({
+    backend: vercel({
+      resources: { vcpus: 2 },
+      // Configured, not inherited: eve's default network policy is
+      // allow-all. Nothing this demo asks the model to write needs
+      // the network, so the sandbox gets none.
+      networkPolicy: "deny-all",
+    }),
+  });
+
+const local = () => defineSandbox({ backend: justbash() });
 
 // Explicit, rather than defaultBackend(). defaultBackend() would
 // reach for Docker or microsandbox depending on what a developer
 // happens to have installed, and vercel() on its own creates a
 // *hosted* sandbox even from local dev — a real VM, really billed,
 // every time someone runs this repo.
-export default process.env.VERCEL ? hosted : local;
+export default onVercel ? hosted() : local();
 
 // Deliberately no bootstrap() and no agent/sandbox/workspace/ seeds:
 // both make the Vercel build prewarm a sandbox template, and a

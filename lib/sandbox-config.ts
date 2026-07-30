@@ -21,9 +21,13 @@ export type SandboxRuntime = {
   readonly isolation: string;
 };
 
-/** Read on the server, where `process.env.VERCEL` means the same as in the agent. */
+/**
+ * Read on the server. The condition has to be the *same* one `agent/sandbox.ts`
+ * branches on, including the `VERCEL_ENV` widening — if the two drift, the metric
+ * grid describes a backend the agent is not using.
+ */
 export function sandboxRuntime(): SandboxRuntime {
-  return process.env.VERCEL
+  return process.env.VERCEL || process.env.VERCEL_ENV
     ? {
         backend: "vercel",
         vcpus: SANDBOX_VCPUS,
