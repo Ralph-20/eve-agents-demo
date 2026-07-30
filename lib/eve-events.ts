@@ -226,6 +226,14 @@ export function projectRun(events: readonly EveEvent[]): RunProjection {
             };
           }
         }
+        // A result for a gated call — approved or denied — is what resolves its
+        // input request. eve does not emit a separate "answered" event, so the
+        // result is the signal that the approval buttons should go away.
+        if (callId) {
+          for (const [requestId, request] of pendingInput) {
+            if (request.action?.callId === callId) pendingInput.delete(requestId);
+          }
+        }
         break;
       }
       case "input.requested": {

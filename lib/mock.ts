@@ -263,6 +263,179 @@ export function mockDirectoryRun(preset: string): MockFrame[] {
   ];
 }
 
+/**
+ * Capability 03's fixture, in two phases.
+ *
+ * Phase one ends parked: `actions.requested` for the gated tool, then
+ * `input.requested`, then `session.waiting`. Nothing after that exists until a
+ * person answers — which is the entire point, so the fixture stops there rather
+ * than pretending to hold something open.
+ *
+ * Phase two is chosen by the decision, because approve and deny are genuinely
+ * different paths: one runs `execute` and reports the result, the other never
+ * runs it and the agent has to acknowledge being refused.
+ */
+const APPROVAL_PRESETS = {
+  "Publish the release note for this demo.": {
+    toolName: "publish_release_note",
+    input: {
+      title: "eve agents demo: six capabilities, one folder",
+      body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
+    },
+    prompt:
+      "Run publish_release_note with title “eve agents demo: six capabilities, one folder”?",
+    approvedOutput: {
+      simulated: true,
+      published: false,
+      note: "No release note left this process. This tool exists to show what a human approval gates, so report it as a stand-in action rather than a real publish.",
+      releaseNote: {
+        title: "eve agents demo: six capabilities, one folder",
+        body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
+      },
+    },
+    approvedReply:
+      "Approved, so the tool ran and returned the note it recorded. Worth being precise about what happened: this is a stand-in action for the demo — its own output says published is false and nothing was sent anywhere. What was real is the gate. Until you pressed Approve, the call had not run.",
+    deniedReply:
+      "Denied, so publish_release_note never ran — the call was stopped before execute, not rolled back afterwards. I'll leave the release note unpublished. Tell me what you'd rather I do instead.",
+  },
+  "Delete the demo's staging record.": {
+    toolName: "delete_staging_record",
+    input: { recordId: "staging_demo_0042" },
+    prompt: "Run delete_staging_record on staging_demo_0042?",
+    approvedOutput: {
+      simulated: true,
+      deleted: false,
+      note: "Nothing was deleted. This tool exists to show a destructive action sitting behind a human approval, so report it as a stand-in rather than a real deletion.",
+      recordId: "staging_demo_0042",
+    },
+    approvedReply:
+      "Approved, and the tool ran against staging_demo_0042. To be accurate about it: nothing was actually deleted — the tool reports deleted as false, because this is a stand-in for a destructive action rather than the real thing. The approval gate in front of it is the real part.",
+    deniedReply:
+      "Denied, so delete_staging_record never ran and staging_demo_0042 is untouched. A denial stops the call before execute rather than undoing it afterwards, which is the safer half of that distinction.",
+  },
+} as const;
+
+type ApprovalPreset = keyof typeof APPROVAL_PRESETS;
+
+const DEFAULT_APPROVAL_PRESET: ApprovalPreset =
+  "Publish the release note for this demo.";
+
+const APPROVAL_CALL_ID = "call_mock_gated";
+const APPROVAL_REQUEST_ID = "req_mock_approval";
+
+export function mockApprovalsRun(
+  preset: string,
+  decision?: { readonly optionId?: string },
+): MockFrame[] {
+  const turnId = MOCK_TURN_ID;
+  const config =
+    APPROVAL_PRESETS[preset as ApprovalPreset] ??
+    APPROVAL_PRESETS[DEFAULT_APPROVAL_PRESET];
+
+  if (decision === undefined) {
+    return [
+      ...openingFrames(preset, turnId),
+      frame(460, {
+        type: "actions.requested",
+        data: {
+          actions: [
+            {
+              callId: APPROVAL_CALL_ID,
+              kind: "tool-call",
+              toolName: config.toolName,
+              input: config.input,
+            },
+          ],
+          sequence: 0,
+          stepIndex: 0,
+          turnId,
+        },
+      }),
+      frame(220, {
+        type: "input.requested",
+        data: {
+          requests: [
+            {
+              requestId: APPROVAL_REQUEST_ID,
+              prompt: config.prompt,
+              display: "confirmation",
+              options: [
+                { id: "approve", label: "Approve", style: "primary" },
+                { id: "deny", label: "Deny", style: "danger" },
+              ],
+              action: {
+                callId: APPROVAL_CALL_ID,
+                kind: "tool-call",
+                toolName: config.toolName,
+                input: config.input,
+              },
+            },
+          ],
+          sequence: 0,
+          stepIndex: 0,
+          turnId,
+        },
+      }),
+      frame(60, {
+        type: "session.waiting",
+        data: {
+          continuationToken: `eve:mock:${Math.random().toString(36).slice(2, 10)}`,
+          wait: "next-user-message",
+        },
+      }),
+    ];
+  }
+
+  const approved = decision.optionId !== "deny";
+
+  return [
+    frame(120, {
+      type: "action.result",
+      data: {
+        result: {
+          callId: APPROVAL_CALL_ID,
+          kind: "tool-result",
+          toolName: config.toolName,
+          output: approved
+            ? config.approvedOutput
+            : {
+                denied: true,
+                note: "The user denied this call. execute() never ran.",
+              },
+        },
+        sequence: 0,
+        status: approved ? "completed" : "rejected",
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+    frame(60, {
+      type: "step.completed",
+      data: {
+        finishReason: "tool-calls",
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+        usage: { inputTokens: 1_460, outputTokens: 74 },
+      },
+    }),
+    frame(240, {
+      type: "step.started",
+      data: { sequence: 0, stepIndex: 1, turnId },
+    }),
+    ...textFrames(approved ? config.approvedReply : config.deniedReply, {
+      turnId,
+      stepIndex: 1,
+      sequence: 12,
+    }),
+    ...closingFrames(turnId, {
+      stepIndex: 1,
+      inputTokens: 2_140,
+      outputTokens: 164,
+    }),
+  ];
+}
+
 /** What `agent/tools/get_demo_metrics.ts` actually returns, per period. */
 function demoMetrics(period: "this_week" | "last_week") {
   const rows = {

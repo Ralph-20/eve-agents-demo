@@ -17,7 +17,9 @@ export const AGENT_TREE = `agent/
 ├── skills/
 │   └── agent_layout.md   loaded on demand, via load_skill
 └── tools/
-    └── get_demo_metrics.ts   the filename is the tool name`;
+    ├── get_demo_metrics.ts       the filename is the tool name
+    ├── publish_release_note.ts   gated: approval: always()
+    └── delete_staging_record.ts  gated: approval: always()`;
 
 export const AGENT_TS = `// agent/agent.ts
 import { defineAgent } from "eve";
@@ -100,6 +102,41 @@ export default defineTool({
         // sandbox in capability 05 sees none of it.
         appRuntimeEnvVarCount: Object.keys(process.env).length,
       },
+    };
+  },
+});`;
+
+export const GATED_TOOL_TS = `// agent/tools/publish_release_note.ts
+import { defineTool } from "eve/tools";
+import { always } from "eve/tools/approval";
+import { z } from "zod";
+
+export default defineTool({
+  description:
+    "Publish a release note for this demo site. This is a stand-in " +
+    "action for a demo: it records the note and returns it, and " +
+    "publishes nothing anywhere. Requires human approval before it runs.",
+
+  inputSchema: z.object({
+    title: z.string().min(1),
+    body: z.string().min(1),
+  }),
+
+  // The whole difference. eve stops the call before execute(), emits
+  // input.requested, and parks the turn at session.waiting until a
+  // human answers. always() gates every call; once() gates only the
+  // first in a session; never() (the default) gates nothing.
+  approval: always(),
+
+  execute({ title, body }) {
+    // Only reachable after someone approved. A denial never gets here —
+    // the call is stopped, not rolled back.
+    return {
+      simulated: true,
+      published: false,
+      note: "No release note left this process. […]",
+      releaseNote: { title, body },
+      approvedAt: new Date().toISOString(),
     };
   },
 });`;

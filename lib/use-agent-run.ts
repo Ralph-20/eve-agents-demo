@@ -80,10 +80,22 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * Produces the fixture frames for a preset.
+ *
+ * `decision` is set when the caller is answering a parked request, so a
+ * capability with an approval gate can return a different continuation for
+ * approve than for deny — the same branch the live agent would take.
+ */
+export type MockFrameSource = (
+  preset: string,
+  decision?: { readonly optionId?: string },
+) => MockFrame[];
+
 export function useAgentRun(options: {
   /** False when no model credential is configured: play the fixture instead. */
   readonly live: boolean;
-  readonly mockFrames: (preset: string) => MockFrame[];
+  readonly mockFrames: MockFrameSource;
 }) {
   const { live, mockFrames } = options;
 
@@ -102,7 +114,11 @@ export function useAgentRun(options: {
     continuationToken: string;
   } | null>(null);
   const startedAtRef = useRef<number | null>(null);
-  const mockRef = useRef<{ frames: MockFrame[]; index: number } | null>(null);
+  const mockRef = useRef<{
+    preset: string;
+    frames: MockFrame[];
+    index: number;
+  } | null>(null);
 
   useEffect(
     () => () => {
@@ -212,7 +228,7 @@ export function useAgentRun(options: {
 
       try {
         if (!live) {
-          mockRef.current = { frames: mockFrames(preset), index: 0 };
+          mockRef.current = { preset, frames: mockFrames(preset), index: 0 };
           const sessionId = mockSessionId();
           sessionRef.current = { sessionId, continuationToken: "eve:mock" };
           setRun((prev) => ({
@@ -248,7 +264,14 @@ export function useAgentRun(options: {
       setRun((prev) => ({ ...prev, status: "streaming", error: null }));
 
       try {
-        if (mockRef.current) {
+        const mock = mockRef.current;
+        if (mock) {
+          // Swap in the continuation for this decision and play it from the
+          // start, the way the live agent takes a different branch on deny.
+          mock.frames = mockFrames(mock.preset, {
+            optionId: responses[0]?.optionId,
+          });
+          mock.index = 0;
           await playMock(controller.signal);
           return;
         }
@@ -270,7 +293,7 @@ export function useAgentRun(options: {
         fail(cause);
       }
     },
-    [attach, fail, playMock],
+    [attach, fail, mockFrames, playMock],
   );
 
   /** Drops the client's stream. The turn keeps running on the server. */
