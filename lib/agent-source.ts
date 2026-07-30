@@ -106,6 +106,41 @@ export default defineTool({
   },
 });`;
 
+/**
+ * Capability 04's code box. Not a file from `agent/` — the durability model is
+ * the framework's, and the point is that there is no workflow code to show.
+ */
+export const SESSION_MODEL_SNIPPET = `// The shape of one run, and the ids you hold onto.
+
+session  wrun_01KYRJ…      the durable conversation
+  └── turn  turn_0         one user message → one pass
+        ├── step 0         one model call  ← checkpoint
+        ├── step 1         one model call  ← checkpoint
+        └── …
+      session.waiting      parked, holding no compute
+
+// Two handles, two jobs. Mixing them up is the common mistake:
+//   continuationToken → resume the conversation (owned by the channel)
+//   sessionId         → stream and inspect it   (owned by the runtime)
+
+// Re-attach exactly, from an absolute event count:
+GET /eve/v1/session/:sessionId/stream?startIndex=42
+// …or pass 0 to rewind to the very first event.
+
+// This client keeps one number — how many events it has rendered —
+// and reconnects with it. Nothing is missed and nothing arrives
+// twice. (Events carry meta.at and no id, so the cursor IS the
+// de-dupe mechanism; there are no ids to compare.)
+
+// You never write workflow code. Every turn is a checkpointed
+// workflow on the open-source Workflow SDK, and Vercel Workflow
+// once deployed. The framework owns that; you write tools and
+// instructions.
+
+// POST /eve/v1/session/:sessionId/cancel  ← the only real cancel.
+// A client-side stop() just drops the stream; the server finishes
+// the turn regardless, and keeps billing for it.`;
+
 export const GATED_TOOL_TS = `// agent/tools/publish_release_note.ts
 import { defineTool } from "eve/tools";
 import { always } from "eve/tools/approval";

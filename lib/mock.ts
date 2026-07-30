@@ -436,6 +436,37 @@ export function mockApprovalsRun(
   ];
 }
 
+/**
+ * Capability 04's fixture. The replies are deliberately longer than the other
+ * tabs', because the whole interaction is dropping the stream *while* text is
+ * still arriving — there has to be something to interrupt.
+ */
+const DURABILITY_REPLIES: Record<string, string> = {
+  "Explain how an eve turn survives a crash, in a few sentences.":
+    "Every turn runs as a durable workflow, and each step is a checkpoint written before the step is considered done. If the process dies mid-turn, the turn is not lost and it does not start over from your original message: the runtime picks it back up from the last completed step, because the recorded history is what the turn resumes from rather than anything held in memory. The event stream is recorded the same way, which is why a client can drop its connection, come back with a cursor, and carry on without missing anything. Nothing about this is code you write — you write tools and instructions, and the durability comes from the framework underneath.",
+  "What is the difference between a session, a turn, and a step?":
+    "A session is the durable conversation: it holds the history and it is what a continuation token resumes. A turn is one pass triggered by one user message, from that message to the moment the session parks again waiting for the next one. A step is a single model call inside a turn, so a turn that calls two tools before answering has several steps, each of which checkpoints on its own. The identifiers follow that shape: you stream and inspect by session id, cancel by turn id, and read usage per step. Steps are also the unit of resumption, which is why a completed step never runs twice.",
+};
+
+export function mockDurabilityRun(preset: string): MockFrame[] {
+  const turnId = MOCK_TURN_ID;
+  const reply =
+    DURABILITY_REPLIES[preset] ??
+    DURABILITY_REPLIES[
+      "Explain how an eve turn survives a crash, in a few sentences."
+    ];
+
+  return [
+    ...openingFrames(preset, turnId),
+    ...textFrames(reply, { turnId, stepIndex: 0, sequence: 4 }),
+    ...closingFrames(turnId, {
+      stepIndex: 0,
+      inputTokens: 1_120,
+      outputTokens: 214,
+    }),
+  ];
+}
+
 /** What `agent/tools/get_demo_metrics.ts` actually returns, per period. */
 function demoMetrics(period: "this_week" | "last_week") {
   const rows = {

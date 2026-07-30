@@ -49,6 +49,10 @@ export type AgentRun = {
   readonly attachCount: number;
   /** Events already rendered — the stream cursor. */
   readonly consumed: number;
+  /** Cursor position the most recent re-attach resumed from. */
+  readonly resumedFrom: number | null;
+  /** Events re-read from index 0 by the last replay, if one was run. */
+  readonly replayedEvents: number | null;
   readonly startedAt: number | null;
 };
 
@@ -63,6 +67,8 @@ const IDLE: AgentRun = {
   totalMs: null,
   attachCount: 0,
   consumed: 0,
+  resumedFrom: null,
+  replayedEvents: null,
   startedAt: null,
 };
 
@@ -313,6 +319,7 @@ export function useAgentRun(options: {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    setRun((prev) => ({ ...prev, resumedFrom: consumedRef.current }));
 
     try {
       if (mockRef.current) {
@@ -330,6 +337,38 @@ export function useAgentRun(options: {
     }
   }, [attach, fail, playMock]);
 
+  /**
+   * Re-reads the session's stream from index 0 and counts what comes back,
+   * without touching what is already rendered.
+   *
+   * This is the durability claim made checkable: the stream is a recorded log,
+   * not a live-only feed, so a consumer that kept nothing but the session id can
+   * rewind to the beginning and get every event again.
+   */
+  const replayFromStart = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+
+    const mock = mockRef.current;
+    if (mock) {
+      setRun((prev) => ({ ...prev, replayedEvents: prev.consumed }));
+      return;
+    }
+
+    try {
+      let replayed = 0;
+      await streamSession(session.sessionId, {
+        startIndex: 0,
+        onEvent: () => {
+          replayed += 1;
+        },
+      });
+      setRun((prev) => ({ ...prev, replayedEvents: replayed }));
+    } catch (cause) {
+      fail(cause);
+    }
+  }, [fail]);
+
   const reset = useCallback(() => {
     abortRef.current?.abort();
     consumedRef.current = 0;
@@ -339,7 +378,7 @@ export function useAgentRun(options: {
     setRun(IDLE);
   }, []);
 
-  return { run, start, respond, detach, reattach, reset };
+  return { run, start, respond, detach, reattach, replayFromStart, reset };
 }
 
 /** Ticks while `since` is set, for a live elapsed readout. */
