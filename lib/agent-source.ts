@@ -20,7 +20,9 @@ export const AGENT_TREE = `agent/
 │   ├── get_demo_metrics.ts       the filename is the tool name
 │   ├── publish_release_note.ts   gated: approval: always()
 │   ├── delete_staging_record.ts  gated: approval: always()
-│   └── agent.ts                  disables a built-in
+│   ├── agent.ts                  disableTool() — no self-delegation
+│   ├── web_fetch.ts              disableTool() — no outbound fetches
+│   └── web_search.ts             disableTool() — no provider searches
 └── subagents/
     └── docs_scout/           a specialist; inherits nothing
         ├── agent.ts          description is required

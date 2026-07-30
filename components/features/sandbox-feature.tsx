@@ -78,6 +78,8 @@ export function SandboxFeature({
   const pending = run.status === "starting" || run.status === "streaming";
   const file = writtenFile(projection.actions);
   const shell = shellRun(projection.actions);
+  /** Only the hosted backend is an isolation boundary; see the takeaway below. */
+  const hosted = sandbox.backend === "vercel";
 
   const metrics: Metric[] = [
     { label: "Backend", value: sandbox.backend, tone: "blue" },
@@ -119,25 +121,50 @@ export function SandboxFeature({
         projection={projection}
         metrics={metrics}
         statusBadges={<Badge>{sandbox.isolation}</Badge>}
-        emptyHint="Send a preset. The agent will write a script with write_file and run it with bash — both of which land inside the sandbox, not in this app."
+        emptyHint="Send a preset. The agent will write a script with write_file and run it with bash — both of which go through the sandbox rather than this app's own code."
         takeaway={
-          <>
-            The model wrote that script and this app ran it, but not in this
-            app&rsquo;s own process. The built-in{" "}
-            <span className="font-mono text-[12px]">write_file</span> and{" "}
-            <span className="font-mono text-[12px]">bash</span> tools proxy into
-            the sandbox configured in{" "}
-            <span className="font-mono text-[12px]">agent/sandbox.ts</span>, which
-            holds none of this application&rsquo;s environment — no gateway
-            credential, no OIDC token — and offers no route back into the app
-            runtime. Deployed, that is a Firecracker microVM on Vercel Sandbox
-            with 2 vCPUs and egress set to{" "}
-            <span className="font-mono text-[12px]">deny-all</span>, which is
-            configured rather than inherited: eve&rsquo;s default network policy is
-            allow-all. Locally the same agent files run against the in-process
-            just-bash interpreter instead — the backend changes, the agent
-            doesn&rsquo;t.
-          </>
+          // The isolation claim is only true of the hosted backend, so it is
+          // only made when that is the backend actually running. just-bash is
+          // an interpreter inside this process: saying otherwise would be the
+          // exact overclaim this tab exists to argue against.
+          hosted ? (
+            <>
+              The model wrote that script and this app ran it, but not in this
+              app&rsquo;s own process. The built-in{" "}
+              <span className="font-mono text-[12px]">write_file</span> and{" "}
+              <span className="font-mono text-[12px]">bash</span> tools proxy into
+              the sandbox configured in{" "}
+              <span className="font-mono text-[12px]">agent/sandbox.ts</span>:
+              here, a Firecracker microVM on Vercel Sandbox with 2 vCPUs. It holds
+              none of this application&rsquo;s environment — no gateway
+              credential, no OIDC token — and offers no route back into the app
+              runtime. Its egress is set to{" "}
+              <span className="font-mono text-[12px]">deny-all</span>, which is
+              configured rather than inherited: eve&rsquo;s default network policy
+              is allow-all.
+            </>
+          ) : (
+            <>
+              The built-in{" "}
+              <span className="font-mono text-[12px]">write_file</span> and{" "}
+              <span className="font-mono text-[12px]">bash</span> tools went
+              through the sandbox configured in{" "}
+              <span className="font-mono text-[12px]">agent/sandbox.ts</span>{" "}
+              rather than through this page&rsquo;s own code — but be exact about
+              what that means on this run. The backend here is{" "}
+              <span className="font-mono text-[12px]">just-bash</span>, an
+              interpreter running <em>inside</em> this process against a virtual
+              filesystem, with no real binaries and no network isolation. It is a
+              convenience for local development, not a security boundary, and the
+              vCPU and egress settings do not apply to it. Deployed, the same
+              agent files run on Vercel Sandbox instead: a Firecracker microVM
+              with 2 vCPUs, holding none of this application&rsquo;s environment
+              and no route back into the app runtime, with egress set to{" "}
+              <span className="font-mono text-[12px]">deny-all</span> — which is
+              configured rather than inherited, since eve&rsquo;s default network
+              policy is allow-all. The backend changes; the agent doesn&rsquo;t.
+            </>
+          )
         }
       >
         {file ? (
