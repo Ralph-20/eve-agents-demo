@@ -17,8 +17,8 @@ import { mockApprovalsRun } from "@/lib/mock";
 import { useAgentRun, useElapsed } from "@/lib/use-agent-run";
 
 const PRESETS = [
-  "Publish the release note for this demo.",
-  "Delete the demo's staging record.",
+  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.",
+  "Delete staging record staging_demo_0042.",
 ] as const;
 
 /** Approvals arrive with `approve`/`deny` options; render whatever eve sent. */

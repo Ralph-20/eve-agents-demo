@@ -17,8 +17,8 @@ import type { SandboxRuntime } from "@/lib/sandbox-config";
 import { useAgentRun } from "@/lib/use-agent-run";
 
 const PRESETS = [
-  "Write a script that sums the first 50 primes, run it, and tell me the result.",
-  "Write a script that prints the sandbox's environment variable count, run it, and report what you find.",
+  "Write a script that sums the first 50 primes, save it as /workspace/primes.sh, run it, and tell me the result.",
+  "Write a script that counts the sandbox’s environment variables, save it as /workspace/env_count.sh, run it, and report what you find.",
 ] as const;
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -27,19 +27,44 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-/** The file the model wrote, from `write_file`'s input. */
+/**
+ * The script the model wrote, and how it wrote it.
+ *
+ * The instructions ask for `write_file`, because that gives the create step its
+ * own row to look at. A model may still fold the file into the shell command as
+ * a heredoc — it is a reasonable thing to do and it produces the same file — so
+ * the script is recovered from there rather than leaving the panel empty. The
+ * `via` field is reported in the UI so the label never misdescribes what
+ * happened.
+ */
 function writtenFile(
   actions: readonly ActionRecord[],
-): { path: string; content: string } | null {
+): { path: string; content: string; via: "write_file" | "bash heredoc" } | null {
   const call = actions.find(
     (action) => action.request.toolName === "write_file",
   );
-  if (!call) return null;
-  const input = call.request.input;
-  return {
-    path: typeof input.filePath === "string" ? input.filePath : "(unknown path)",
-    content: typeof input.content === "string" ? input.content : "",
-  };
+  if (call) {
+    const input = call.request.input;
+    return {
+      path:
+        typeof input.filePath === "string" ? input.filePath : "(unknown path)",
+      content: typeof input.content === "string" ? input.content : "",
+      via: "write_file",
+    };
+  }
+
+  const shell = actions.find((action) => action.request.toolName === "bash");
+  const command =
+    typeof shell?.request.input.command === "string"
+      ? shell.request.input.command
+      : "";
+  // cat > path << 'EOF' … EOF, with or without quotes around the delimiter.
+  const heredoc = command.match(
+    /(?:cat|tee)\s*>\s*(\S+)\s*<<-?\s*['"]?(\w+)['"]?\r?\n([\s\S]*?)\r?\n\2/,
+  );
+  if (!heredoc) return null;
+
+  return { path: heredoc[1], content: heredoc[3], via: "bash heredoc" };
 }
 
 /** The command and its real result, from `bash`. */
@@ -172,7 +197,7 @@ export function SandboxFeature({
             label="The script the model wrote"
             aside={
               <span className="font-mono text-[10px] text-fg-tertiary">
-                write_file · {file.path}
+                {file.via} · {file.path}
               </span>
             }
           >

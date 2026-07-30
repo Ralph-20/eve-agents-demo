@@ -276,20 +276,20 @@ export function mockDirectoryRun(preset: string): MockFrame[] {
  * runs it and the agent has to acknowledge being refused.
  */
 const APPROVAL_PRESETS = {
-  "Publish the release note for this demo.": {
+  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.": {
     toolName: "publish_release_note",
     input: {
-      title: "eve agents demo: six capabilities, one folder",
+      title: "Six capabilities, one folder",
       body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
     },
     prompt:
-      "Run publish_release_note with title “eve agents demo: six capabilities, one folder”?",
+      "Run publish_release_note with title “Six capabilities, one folder”?",
     approvedOutput: {
       simulated: true,
       published: false,
       note: "No release note left this process. This tool exists to show what a human approval gates, so report it as a stand-in action rather than a real publish.",
       releaseNote: {
-        title: "eve agents demo: six capabilities, one folder",
+        title: "Six capabilities, one folder",
         body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
       },
     },
@@ -298,7 +298,7 @@ const APPROVAL_PRESETS = {
     deniedReply:
       "Denied, so publish_release_note never ran — the call was stopped before execute, not rolled back afterwards. I'll leave the release note unpublished. Tell me what you'd rather I do instead.",
   },
-  "Delete the demo's staging record.": {
+  "Delete staging record staging_demo_0042.": {
     toolName: "delete_staging_record",
     input: { recordId: "staging_demo_0042" },
     prompt: "Run delete_staging_record on staging_demo_0042?",
@@ -318,7 +318,8 @@ const APPROVAL_PRESETS = {
 type ApprovalPreset = keyof typeof APPROVAL_PRESETS;
 
 const DEFAULT_APPROVAL_PRESET: ApprovalPreset =
-  "Publish the release note for this demo.";
+
+  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.";
 
 const APPROVAL_CALL_ID = "call_mock_gated";
 const APPROVAL_REQUEST_ID = "req_mock_approval";
@@ -506,7 +507,7 @@ echo "variables visible here: $(env | wc -l | tr -d ' ')"
 env | cut -d= -f1 | sort | head -8`;
 
 const SANDBOX_PRESETS = {
-  "Write a script that sums the first 50 primes, run it, and tell me the result.":
+  "Write a script that sums the first 50 primes, save it as /workspace/primes.sh, run it, and tell me the result.":
     {
       filePath: "/workspace/primes.sh",
       script: PRIME_SCRIPT,
@@ -516,7 +517,7 @@ const SANDBOX_PRESETS = {
       reply:
         "I wrote /workspace/primes.sh as a POSIX shell script and ran it. It reports count=50, last=229, sum=5117 — so the first 50 primes end at 229 and add up to 5,117. It exited 0. That script ran in the sandbox, not in the app that served this page.",
     },
-  "Write a script that prints the sandbox's environment variable count, run it, and report what you find.":
+  "Write a script that counts the sandbox’s environment variables, save it as /workspace/env_count.sh, run it, and report what you find.":
     {
       filePath: "/workspace/env_count.sh",
       script: ENV_SCRIPT,
@@ -540,7 +541,8 @@ TMPDIR
 type SandboxPreset = keyof typeof SANDBOX_PRESETS;
 
 const DEFAULT_SANDBOX_PRESET: SandboxPreset =
-  "Write a script that sums the first 50 primes, run it, and tell me the result.";
+
+  "Write a script that sums the first 50 primes, save it as /workspace/primes.sh, run it, and tell me the result.";
 
 export function mockSandboxRun(preset: string): MockFrame[] {
   const turnId = MOCK_TURN_ID;
