@@ -1,4 +1,5 @@
 import type { Feature, FeatureSlug } from "@/lib/features";
+import type { SandboxRuntime } from "@/lib/sandbox-config";
 import { ApprovalsFeature } from "@/components/features/approvals-feature";
 import { DirectoryFeature } from "@/components/features/directory-feature";
 import { DurabilityFeature } from "@/components/features/durability-feature";
@@ -10,6 +11,12 @@ export type FeaturePanelProps = {
   feature: Feature;
   /** False when no model credential is configured: capabilities play fixtures. */
   live: boolean;
+  /**
+   * What `agent/sandbox.ts` resolved to on this host. Read on the server and
+   * passed down, because `/eve/v1/info` reports that a sandbox module exists but
+   * not which backend it chose. Only capability 05 uses it.
+   */
+  sandbox: SandboxRuntime;
 };
 
 /**
@@ -30,7 +37,7 @@ const PANELS: Record<
   subagents: SubagentsFeature,
 };
 
-export function FeaturePanels({ feature, live }: FeaturePanelProps) {
+export function FeaturePanels({ feature, live, sandbox }: FeaturePanelProps) {
   const Panels = PANELS[feature.slug];
-  return <Panels feature={feature} live={live} />;
+  return <Panels feature={feature} live={live} sandbox={sandbox} />;
 }

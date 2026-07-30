@@ -11,7 +11,7 @@
 export const AGENT_TREE = `agent/
 ├── agent.ts              model + token limits
 ├── instructions.md       always-on system prompt
-├── sandbox.ts            where model-written code runs
+├── sandbox.ts            where code the model writes runs
 ├── channels/
 │   └── eve.ts            HTTP API auth — none(), because this demo is public
 ├── skills/
@@ -105,6 +105,46 @@ export default defineTool({
     };
   },
 });`;
+
+export const SANDBOX_TS = `// agent/sandbox.ts
+//
+// The built-in bash, read_file, write_file, glob and grep tools all
+// proxy into this sandbox — the model gets a shell without any of it
+// running in the app runtime. /workspace is the same namespace on
+// every backend.
+import { defineSandbox } from "eve/sandbox";
+import { justbash } from "eve/sandbox/just-bash";
+import { vercel } from "eve/sandbox/vercel";
+
+const hosted = defineSandbox({
+  backend: vercel({
+    resources: { vcpus: 2 },
+    // Configured, not inherited: eve's default network policy is
+    // allow-all. Nothing this demo asks the model to write needs
+    // the network, so the sandbox gets none.
+    networkPolicy: "deny-all",
+  }),
+});
+
+const local = defineSandbox({
+  backend: justbash(),
+});
+
+// Explicit, rather than defaultBackend(). defaultBackend() would
+// reach for Docker or microsandbox depending on what a developer
+// happens to have installed, and vercel() on its own creates a
+// *hosted* sandbox even from local dev — a real VM, really billed,
+// every time someone runs this repo.
+export default process.env.VERCEL ? hosted : local;
+
+// Deliberately no bootstrap() and no agent/sandbox/workspace/ seeds:
+// both make the Vercel build prewarm a sandbox template, and a
+// prewarm failure fails the whole deploy.
+//
+// Deliberately no onSession() either — it runs once per durable
+// session, which would create a sandbox for every visitor including
+// the five capabilities that never touch one. Policy goes on the
+// factory so the sandbox stays lazy.`;
 
 /**
  * Capability 04's code box. Not a file from `agent/` — the durability model is

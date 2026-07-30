@@ -467,6 +467,193 @@ export function mockDurabilityRun(preset: string): MockFrame[] {
   ];
 }
 
+/**
+ * Capability 05's fixture: `write_file` then `bash`, the two built-in tools that
+ * proxy into the sandbox. Input and output match the framework's real schemas —
+ * `write_file` takes `{ content, filePath }` and returns `{ existed, path }`;
+ * `bash` takes `{ command }` and returns `{ exitCode, stderr, stdout, truncated }`.
+ *
+ * The script is POSIX shell on purpose. `node` and `python` exist in a hosted
+ * Vercel Sandbox but not in the local just-bash interpreter, and the agent's
+ * instructions tell it to write shell for exactly that reason.
+ */
+const PRIME_SCRIPT = `#!/bin/sh
+# Sum the first 50 primes using shell arithmetic only.
+count=0
+n=2
+sum=0
+while [ "$count" -lt 50 ]; do
+  i=2
+  prime=1
+  while [ $((i * i)) -le "$n" ]; do
+    if [ $((n % i)) -eq 0 ]; then
+      prime=0
+      break
+    fi
+    i=$((i + 1))
+  done
+  if [ "$prime" -eq 1 ]; then
+    sum=$((sum + n))
+    count=$((count + 1))
+  fi
+  n=$((n + 1))
+done
+echo "count=$count last=$((n - 1)) sum=$sum"`;
+
+const ENV_SCRIPT = `#!/bin/sh
+# What does this sandbox actually have in its environment?
+echo "variables visible here: $(env | wc -l | tr -d ' ')"
+env | cut -d= -f1 | sort | head -8`;
+
+const SANDBOX_PRESETS = {
+  "Write a script that sums the first 50 primes, run it, and tell me the result.":
+    {
+      filePath: "/workspace/primes.sh",
+      script: PRIME_SCRIPT,
+      command: "sh /workspace/primes.sh",
+      stdout: "count=50 last=229 sum=5117\n",
+      exitCode: 0,
+      reply:
+        "I wrote /workspace/primes.sh as a POSIX shell script and ran it. It reports count=50, last=229, sum=5117 — so the first 50 primes end at 229 and add up to 5,117. It exited 0. That script ran in the sandbox, not in the app that served this page.",
+    },
+  "Write a script that prints the sandbox's environment variable count, run it, and report what you find.":
+    {
+      filePath: "/workspace/env_count.sh",
+      script: ENV_SCRIPT,
+      command: "sh /workspace/env_count.sh",
+      stdout: `variables visible here: 11
+HOME
+HOSTNAME
+LANG
+PATH
+PWD
+SHLVL
+TERM
+TMPDIR
+`,
+      exitCode: 0,
+      reply:
+        "The script found 11 environment variables in the sandbox, and they are all ordinary shell scaffolding: HOME, HOSTNAME, LANG, PATH, PWD, SHLVL, TERM, TMPDIR. None of them belong to the application — no gateway key, no OIDC token, nothing the app runtime holds. That is the boundary rather than an accident of configuration: this is a different machine from the one running the app.",
+    },
+} as const;
+
+type SandboxPreset = keyof typeof SANDBOX_PRESETS;
+
+const DEFAULT_SANDBOX_PRESET: SandboxPreset =
+  "Write a script that sums the first 50 primes, run it, and tell me the result.";
+
+export function mockSandboxRun(preset: string): MockFrame[] {
+  const turnId = MOCK_TURN_ID;
+  const config =
+    SANDBOX_PRESETS[preset as SandboxPreset] ??
+    SANDBOX_PRESETS[DEFAULT_SANDBOX_PRESET];
+
+  return [
+    ...openingFrames(preset, turnId),
+    frame(520, {
+      type: "actions.requested",
+      data: {
+        actions: [
+          {
+            callId: "call_mock_write",
+            kind: "tool-call",
+            toolName: "write_file",
+            input: { content: config.script, filePath: config.filePath },
+          },
+        ],
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+    frame(180, {
+      type: "action.result",
+      data: {
+        result: {
+          callId: "call_mock_write",
+          kind: "tool-result",
+          toolName: "write_file",
+          output: { existed: false, path: config.filePath },
+        },
+        sequence: 0,
+        status: "completed",
+        stepIndex: 0,
+        turnId,
+      },
+    }),
+    frame(60, {
+      type: "step.completed",
+      data: {
+        finishReason: "tool-calls",
+        sequence: 0,
+        stepIndex: 0,
+        turnId,
+        usage: { inputTokens: 1_310, outputTokens: 186 },
+      },
+    }),
+    frame(200, {
+      type: "step.started",
+      data: { sequence: 0, stepIndex: 1, turnId },
+    }),
+    frame(300, {
+      type: "actions.requested",
+      data: {
+        actions: [
+          {
+            callId: "call_mock_bash",
+            kind: "tool-call",
+            toolName: "bash",
+            input: { command: config.command },
+          },
+        ],
+        sequence: 0,
+        stepIndex: 1,
+        turnId,
+      },
+    }),
+    frame(640, {
+      type: "action.result",
+      data: {
+        result: {
+          callId: "call_mock_bash",
+          kind: "tool-result",
+          toolName: "bash",
+          output: {
+            exitCode: config.exitCode,
+            stderr: "",
+            stdout: config.stdout,
+            truncated: false,
+          },
+        },
+        sequence: 0,
+        status: "completed",
+        stepIndex: 1,
+        turnId,
+      },
+    }),
+    frame(60, {
+      type: "step.completed",
+      data: {
+        finishReason: "tool-calls",
+        sequence: 0,
+        stepIndex: 1,
+        turnId,
+        usage: { inputTokens: 1_780, outputTokens: 38 },
+      },
+    }),
+    frame(240, {
+      type: "step.started",
+      data: { sequence: 0, stepIndex: 2, turnId },
+    }),
+    ...textFrames(config.reply, { turnId, stepIndex: 2, sequence: 20 }),
+    ...closingFrames(turnId, {
+      stepIndex: 2,
+      inputTokens: 2_460,
+      outputTokens: 142,
+    }),
+  ];
+}
+
 /** What `agent/tools/get_demo_metrics.ts` actually returns, per period. */
 function demoMetrics(period: "this_week" | "last_week") {
   const rows = {

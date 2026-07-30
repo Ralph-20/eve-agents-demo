@@ -4,13 +4,16 @@ import { useCallback, useState } from "react";
 import { CapabilityCards } from "@/components/capability-cards";
 import { FeaturePanels } from "@/components/features";
 import { getFeature, type FeatureSlug } from "@/lib/features";
+import type { SandboxRuntime } from "@/lib/sandbox-config";
 
 export function DemoWorkspace({
   initialTab,
   live,
+  sandbox,
 }: {
   initialTab: FeatureSlug;
   live: boolean;
+  sandbox: SandboxRuntime;
 }) {
   const [active, setActive] = useState<FeatureSlug>(initialTab);
 
@@ -35,7 +38,12 @@ export function DemoWorkspace({
         className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2"
       >
         {/* Remount per tab so each capability starts from a clean session. */}
-        <FeaturePanels key={active} feature={feature} live={live} />
+        <FeaturePanels
+          key={active}
+          feature={feature}
+          live={live}
+          sandbox={sandbox}
+        />
       </section>
     </>
   );

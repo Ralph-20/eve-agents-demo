@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/site-header";
 import { StackSection } from "@/components/stack-section";
 import { resolveSlug } from "@/lib/features";
 import { hasModelAuth } from "@/lib/model-auth";
+import { sandboxRuntime } from "@/lib/sandbox-config";
 
 export default async function Home({
   searchParams,
@@ -14,6 +15,7 @@ export default async function Home({
   const { tab } = await searchParams;
   const initialTab = resolveSlug(tab);
   const live = hasModelAuth();
+  const sandbox = sandboxRuntime();
 
   return (
     <>
@@ -33,7 +35,11 @@ export default async function Home({
         </p>
 
         <div className="mt-12">
-          <DemoWorkspace initialTab={initialTab} live={live} />
+          <DemoWorkspace
+            initialTab={initialTab}
+            live={live}
+            sandbox={sandbox}
+          />
         </div>
 
         <StackSection />

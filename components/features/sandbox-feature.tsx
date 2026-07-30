@@ -1,26 +1,198 @@
 "use client";
 
-import { CapabilityScaffold } from "@/components/features/scaffold";
+import { useCallback, useState } from "react";
+import { ControlPanel, ResultPanel } from "@/components/features/workspace";
+import {
+  Badge,
+  LogBlock,
+  StepRow,
+  SubSection,
+  type Metric,
+} from "@/components/ui";
+import { SANDBOX_TS } from "@/lib/agent-source";
+import { projectRun, type ActionRecord } from "@/lib/eve-events";
 import type { Feature } from "@/lib/features";
+import { mockSandboxRun } from "@/lib/mock";
+import type { SandboxRuntime } from "@/lib/sandbox-config";
+import { useAgentRun } from "@/lib/use-agent-run";
 
 const PRESETS = [
   "Write a script that sums the first 50 primes, run it, and tell me the result.",
   "Write a script that prints the sandbox's environment variable count, run it, and report what you find.",
 ] as const;
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** The file the model wrote, from `write_file`'s input. */
+function writtenFile(
+  actions: readonly ActionRecord[],
+): { path: string; content: string } | null {
+  const call = actions.find(
+    (action) => action.request.toolName === "write_file",
+  );
+  if (!call) return null;
+  const input = call.request.input;
+  return {
+    path: typeof input.filePath === "string" ? input.filePath : "(unknown path)",
+    content: typeof input.content === "string" ? input.content : "",
+  };
+}
+
+/** The command and its real result, from `bash`. */
+function shellRun(actions: readonly ActionRecord[]) {
+  const call = actions.find((action) => action.request.toolName === "bash");
+  if (!call) return null;
+  const output = asRecord(call.output);
+  return {
+    command:
+      typeof call.request.input.command === "string"
+        ? call.request.input.command
+        : "",
+    settled: call.status !== "pending",
+    stdout: typeof output.stdout === "string" ? output.stdout : "",
+    stderr: typeof output.stderr === "string" ? output.stderr : "",
+    exitCode: typeof output.exitCode === "number" ? output.exitCode : null,
+  };
+}
+
 export function SandboxFeature({
   feature,
   live,
+  sandbox,
 }: {
   feature: Feature;
   live: boolean;
+  sandbox: SandboxRuntime;
 }) {
+  const [preset, setPreset] = useState<string>(PRESETS[0]);
+  const { run, start } = useAgentRun({
+    live,
+    mockFrames: useCallback((value: string) => mockSandboxRun(value), []),
+  });
+
+  const projection = projectRun(run.events);
+  const pending = run.status === "starting" || run.status === "streaming";
+  const file = writtenFile(projection.actions);
+  const shell = shellRun(projection.actions);
+
+  const metrics: Metric[] = [
+    { label: "Backend", value: sandbox.backend, tone: "blue" },
+    {
+      label: "vCPUs",
+      value: sandbox.vcpus === null ? "n/a" : String(sandbox.vcpus),
+    },
+    { label: "Egress", value: sandbox.egress },
+    {
+      label: "Exit code",
+      value:
+        shell?.exitCode === null || shell?.exitCode === undefined
+          ? "—"
+          : String(shell.exitCode),
+      tone:
+        shell?.exitCode === undefined || shell?.exitCode === null
+          ? "default"
+          : shell.exitCode === 0
+            ? "success"
+            : "danger",
+    },
+  ];
+
   return (
-    <CapabilityScaffold
-      feature={feature}
-      live={live}
-      presets={PRESETS}
-      resultHint="Send a preset and the agent writes a file and runs it. The script it wrote, the real stdout, and the exit code appear here."
-    />
+    <>
+      <ControlPanel
+        feature={feature}
+        presets={PRESETS}
+        preset={preset}
+        onPresetChange={setPreset}
+        pending={pending}
+        onRun={() => void start(preset)}
+        snippet={SANDBOX_TS}
+        snippetLabel="agent/sandbox.ts"
+      />
+
+      <ResultPanel
+        run={run}
+        projection={projection}
+        metrics={metrics}
+        statusBadges={<Badge>{sandbox.isolation}</Badge>}
+        emptyHint="Send a preset. The agent will write a script with write_file and run it with bash — both of which land inside the sandbox, not in this app."
+        takeaway={
+          <>
+            The model wrote that script and this app ran it, but not in this
+            app&rsquo;s own process. The built-in{" "}
+            <span className="font-mono text-[12px]">write_file</span> and{" "}
+            <span className="font-mono text-[12px]">bash</span> tools proxy into
+            the sandbox configured in{" "}
+            <span className="font-mono text-[12px]">agent/sandbox.ts</span>, which
+            holds none of this application&rsquo;s environment — no gateway
+            credential, no OIDC token — and offers no route back into the app
+            runtime. Deployed, that is a Firecracker microVM on Vercel Sandbox
+            with 2 vCPUs and egress set to{" "}
+            <span className="font-mono text-[12px]">deny-all</span>, which is
+            configured rather than inherited: eve&rsquo;s default network policy is
+            allow-all. Locally the same agent files run against the in-process
+            just-bash interpreter instead — the backend changes, the agent
+            doesn&rsquo;t.
+          </>
+        }
+      >
+        {file ? (
+          <SubSection
+            label="The script the model wrote"
+            aside={
+              <span className="font-mono text-[10px] text-fg-tertiary">
+                write_file · {file.path}
+              </span>
+            }
+          >
+            <LogBlock text={file.content} tone="secondary" />
+          </SubSection>
+        ) : null}
+
+        {shell ? (
+          <SubSection label="Shell run">
+            <StepRow
+              index="$"
+              tone={
+                !shell.settled
+                  ? "blue"
+                  : shell.exitCode === 0
+                    ? "success"
+                    : "danger"
+              }
+              title={<span className="font-mono text-[13px]">{shell.command}</span>}
+              aside={
+                shell.settled ? (
+                  <Badge tone={shell.exitCode === 0 ? "success" : "danger"}>
+                    exit {shell.exitCode}
+                  </Badge>
+                ) : (
+                  <Badge tone="blue">Running</Badge>
+                )
+              }
+            >
+              <LogBlock
+                text={
+                  shell.stdout.length > 0
+                    ? shell.stdout
+                    : shell.settled
+                      ? "(no stdout)"
+                      : ""
+                }
+                tone={shell.stdout.length > 0 ? "default" : "secondary"}
+                streaming={!shell.settled}
+              />
+              {shell.stderr.length > 0 ? (
+                <LogBlock text={shell.stderr} tone="danger" />
+              ) : null}
+            </StepRow>
+          </SubSection>
+        ) : null}
+      </ResultPanel>
+    </>
   );
 }

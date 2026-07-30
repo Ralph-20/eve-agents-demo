@@ -10,6 +10,11 @@ import { vercel } from "eve/sandbox/vercel";
  * in the app runtime. `/workspace` is the same namespace on every backend, and
  * the sandbox holds none of this app's environment.
  *
+ * The values here are mirrored in `lib/sandbox-config.ts` for the metric grid on
+ * capability 05, because `/eve/v1/info` reports that a sandbox module exists but
+ * not which backend it resolved to. This file is the source of truth; change it
+ * and change that one.
+ *
  * The backend is chosen explicitly rather than through `defaultBackend()`.
  * `defaultBackend()` would reach for Docker or microsandbox on a developer's
  * machine depending on what happens to be installed, and `vercel()` on its own
