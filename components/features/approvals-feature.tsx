@@ -17,15 +17,36 @@ import { mockApprovalsRun } from "@/lib/mock";
 import { useAgentRun, useElapsed } from "@/lib/use-agent-run";
 
 const PRESETS = [
-  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.",
+  "Publish a release note titled “Six capabilities, one folder” with the body: The demo walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
   "Delete staging record staging_demo_0042.",
 ] as const;
 
-/** Approvals arrive with `approve`/`deny` options; render whatever eve sent. */
+/**
+ * Only used if eve sends a request with no options at all; a confirmation always
+ * carries its own. Labels mirror the real ones ("Yes"/"No") so the fallback
+ * cannot look different from the thing it stands in for.
+ */
 const FALLBACK_OPTIONS = [
-  { id: "approve", label: "Approve", style: "primary" as const },
-  { id: "deny", label: "Deny", style: "danger" as const },
+  { id: "approve", label: "Yes" },
+  { id: "deny", label: "No" },
 ];
+
+/**
+ * Tone for a decision button.
+ *
+ * eve's real approval options carry stable ids (`approve`/`deny`) and no
+ * `style`, so tone has to come from the id — keying only on `style` painted the
+ * deny button green. `ask_question` options are arbitrary, and those stay
+ * neutral rather than being guessed at.
+ */
+function optionTone(option: {
+  id: string;
+  style?: "default" | "primary" | "danger";
+}): "default" | "success" | "danger" {
+  if (option.style === "danger" || option.id === "deny") return "danger";
+  if (option.style === "primary" || option.id === "approve") return "success";
+  return "default";
+}
 
 function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -171,7 +192,7 @@ export function ApprovalsFeature({
                 {options.map((option) => (
                   <GhostButton
                     key={option.id}
-                    tone={option.style === "danger" ? "danger" : "success"}
+                    tone={optionTone(option)}
                     pending={answering === option.id}
                     pendingLabel={`${option.label}…`}
                     disabled={answering !== null}

@@ -276,21 +276,20 @@ export function mockDirectoryRun(preset: string): MockFrame[] {
  * runs it and the agent has to acknowledge being refused.
  */
 const APPROVAL_PRESETS = {
-  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.": {
+  "Publish a release note titled “Six capabilities, one folder” with the body: The demo walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.": {
     toolName: "publish_release_note",
     input: {
       title: "Six capabilities, one folder",
-      body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
+      body: "The demo walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
     },
-    prompt:
-      "Run publish_release_note with title “Six capabilities, one folder”?",
+    prompt: "Approve tool call: publish_release_note",
     approvedOutput: {
       simulated: true,
       published: false,
       note: "No release note left this process. This tool exists to show what a human approval gates, so report it as a stand-in action rather than a real publish.",
       releaseNote: {
         title: "Six capabilities, one folder",
-        body: "The demo now walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
+        body: "The demo walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.",
       },
     },
     approvedReply:
@@ -301,7 +300,7 @@ const APPROVAL_PRESETS = {
   "Delete staging record staging_demo_0042.": {
     toolName: "delete_staging_record",
     input: { recordId: "staging_demo_0042" },
-    prompt: "Run delete_staging_record on staging_demo_0042?",
+    prompt: "Approve tool call: delete_staging_record",
     approvedOutput: {
       simulated: true,
       deleted: false,
@@ -319,7 +318,7 @@ type ApprovalPreset = keyof typeof APPROVAL_PRESETS;
 
 const DEFAULT_APPROVAL_PRESET: ApprovalPreset =
 
-  "Publish a release note titled “Six capabilities, one folder” describing the demo’s six tabs.";
+  "Publish a release note titled “Six capabilities, one folder” with the body: The demo walks through the agent directory, typed tools, human approvals, durable sessions, the sandbox, and subagents.";
 
 const APPROVAL_CALL_ID = "call_mock_gated";
 const APPROVAL_REQUEST_ID = "req_mock_approval";
@@ -361,8 +360,9 @@ export function mockApprovalsRun(
               prompt: config.prompt,
               display: "confirmation",
               options: [
-                { id: "approve", label: "Approve", style: "primary" },
-                { id: "deny", label: "Deny", style: "danger" },
+                // eve's real approval options: ids approve/deny, labels Yes/No.
+                { id: "approve", label: "Yes" },
+                { id: "deny", label: "No" },
               ],
               action: {
                 callId: APPROVAL_CALL_ID,

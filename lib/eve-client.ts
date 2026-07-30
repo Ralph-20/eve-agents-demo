@@ -94,6 +94,13 @@ export async function startSession(
  *
  * A follow-up carries the *current* continuation token; a stale one is
  * rejected. An `inputResponses` array answers a pending approval or question.
+ *
+ * Unlike session creation, this route answers `{ ok, sessionId }` with **no
+ * continuation token** — the token for the next turn arrives on the new
+ * `session.waiting` event instead. It also reports a `sessionId` that is not the
+ * one you posted to, and the durable stream that carries the resumed turn is
+ * still the original session's. So this returns nothing: keep the session id you
+ * already had and keep reading from your cursor.
  */
 export async function sendFollowUp(
   sessionId: string,
@@ -103,8 +110,8 @@ export async function sendFollowUp(
     inputResponses?: readonly InputResponsePayload[];
   },
   signal?: AbortSignal,
-): Promise<SessionHandle> {
-  return toHandle(await postJson(`/session/${sessionId}`, body, signal));
+): Promise<void> {
+  await postJson(`/session/${sessionId}`, body, signal);
 }
 
 /** POST /eve/v1/session/:id/cancel — the only real cancel; `stop()` is local. */

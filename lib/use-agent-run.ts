@@ -284,7 +284,7 @@ export function useAgentRun(options: {
 
         // The token the session parked with, not the one it was created with.
         const latest = projectRun(runEventsRef.current);
-        const handle = await sendFollowUp(
+        await sendFollowUp(
           session.sessionId,
           {
             continuationToken:
@@ -293,8 +293,10 @@ export function useAgentRun(options: {
           },
           controller.signal,
         );
-        sessionRef.current = handle;
-        await attach(handle.sessionId, controller.signal);
+        // Same session, same cursor: the resumed turn streams onto the session
+        // we were already reading, so re-attaching picks it up from where the
+        // park left off.
+        await attach(session.sessionId, controller.signal);
       } catch (cause) {
         fail(cause);
       }
